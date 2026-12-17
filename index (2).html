@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>化學式與名稱雙模式挑戰</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 50%, #e0e7ff 100%);
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease;
+    }
+    .formula-text {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      letter-spacing: 0.02em;
+    }
+    /* 美化捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+  <!-- ==================== 頂部常駐資訊列 ==================== -->
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-sky-100 shadow-sm">
+    <div class="max-w-lg mx-auto px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+          ⚗
+        </div>
+        <span class="font-bold text-sky-900 text-sm truncate">化學雙模式挑戰</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnOpenLeaderboardTop" type="button"
+          class="text-[11px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-200 px-2.5 py-1 rounded-full transition-colors">
+          🏆 排行榜
+        </button>
+        <div id="liveClock" class="text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-1 rounded-full border border-slate-200 shrink-0 tabular-nums">
+          ----/--/-- --:--:--
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容容器 ==================== -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-3 py-4 flex flex-col gap-4">
+
+    <!-- 提示訊息框（取代 alert） -->
+    <div id="toastBox" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-200 pointer-events-none">
+    </div>
+
+    <!-- ==================== 階段 1：開局實名與實時拍照 ==================== -->
+    <section id="stageSetup" class="bg-white rounded-3xl shadow-xl border border-sky-100 p-5 space-y-5 animate-pop">
+      <div class="text-center space-y-1">
+        <span class="inline-block text-[11px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-0.5 rounded-full">
+          課堂實名挑戰
+        </span>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">化學式與名稱配對</h1>
+        <p class="text-xs text-slate-500 font-medium">
+          限時 120 秒 · 每題 20 秒 · 5 次容錯（答對 +10 分 / 答錯或超時 -10 分）
+        </p>
+      </div>
+
+      <!-- 姓名與班內學號（已清空提示字） -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label for="inputName" class="block text-xs font-bold text-slate-700">姓名 <span class="text-rose-500">*</span></label>
+          <input id="inputName" type="text" maxlength="20" autocomplete="off"
+            class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm font-semibold transition" />
+        </div>
+        <div class="space-y-1">
+          <label for="inputId" class="block text-xs font-bold text-slate-700">班內學號 <span class="text-rose-500">*</span></label>
+          <input id="inputId" type="text" maxlength="12" autocomplete="off"
+            class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm font-semibold transition" />
+        </div>
+      </div>
+
+      <!-- 強制前置鏡頭實時拍照區 -->
+      <div class="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/50 p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-sky-900">📷 身份確認照（必須實時拍攝）</span>
+          <span id="photoSizeBadge" class="hidden text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"></span>
+        </div>
+
+        <!-- 相機預覽 / 拍攝結果容器 -->
+        <div class="relative w-full h-48 rounded-2xl bg-slate-900 overflow-hidden flex items-center justify-center">
+          <video id="cameraVideo" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+          <img id="capturedPreview" alt="身份確認照" class="hidden w-full h-full object-contain bg-slate-900" />
+          <div id="cameraPlaceholder" class="text-center px-4 space-y-1">
+            <div class="text-3xl">📸</div>
+            <p class="text-xs font-bold text-slate-300">請點擊下方按鈕開啟前置鏡頭</p>
+            <p class="text-[10px] text-slate-400">照片將自動壓縮並加上當天日期水印</p>
+          </div>
+        </div>
+
+        <p id="cameraError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnOpenCamera" type="button"
+            class="btn-3d py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-sm">
+            開啟前置鏡頭
+          </button>
+          <button id="btnCapturePhoto" type="button" disabled
+            class="btn-3d py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-black shadow-sm">
+            拍攝確認照
+          </button>
+        </div>
+      </div>
+
+      <!-- 規則說明卡片 -->
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1 leading-relaxed">
+        <p class="font-bold text-slate-800">遊戲規則：</p>
+        <p>• 題型平均分配：<strong>50% 看化學式選名稱</strong> ＋ <strong>50% 看名稱拼化學式</strong>。</p>
+        <p>• 總限時 <strong>120 秒</strong>，每題限時 <strong>20 秒</strong>，超時自動扣 1 次機會及 10 分。</p>
+        <p>• 答錯或超時滿 <strong>5 次</strong>，遊戲立即結束並顯示作答情況。</p>
+      </div>
+
+      <button id="btnStartGame" type="button" disabled
+        class="btn-3d w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-black text-base shadow-lg">
+        請先填寫資料並拍攝確認照
+      </button>
+    </section>
+
+    <!-- ==================== 階段 2：遊戲主畫面 ==================== -->
+    <section id="stageGame" class="hidden space-y-3 animate-pop">
+      <!-- HUD 狀態列 -->
+      <div class="bg-white rounded-3xl shadow-md border border-sky-100 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500">總時間</span>
+            <span id="hudTotalTime" class="text-lg font-black text-sky-700 font-mono tabular-nums">120s</span>
+          </div>
+          <div id="hudLives" class="flex items-center gap-1 text-base" aria-label="剩餘機會">
+            <!-- JS 動態渲染 5 顆愛心 -->
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-500">分數</span>
+            <span id="hudScore" class="text-lg font-black text-emerald-600 font-mono tabular-nums">0</span>
+          </div>
+        </div>
+
+        <!-- 總時間進度條 -->
+        <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div id="totalTimeBar" class="h-full bg-sky-500 transition-all duration-300" style="width: 100%"></div>
+        </div>
+
+        <!-- 單題 20 秒倒數 -->
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <div class="flex items-center gap-2">
+            <span id="modeBadge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+              選名稱
+            </span>
+            <span id="questionCounter" class="text-[11px] font-bold text-slate-500">第 1 題</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500">本題倒數</span>
+            <span id="hudQuestionTime" class="text-sm font-black text-amber-600 font-mono tabular-nums">20s</span>
+          </div>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-amber-100 overflow-hidden">
+          <div id="questionTimeBar" class="h-full bg-amber-500 transition-all duration-200" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- 題目卡片 -->
+      <div id="questionCard" class="bg-white rounded-3xl shadow-xl border border-sky-100 p-5 space-y-4 min-h-[340px] flex flex-col justify-between">
+        <div class="text-center space-y-2 py-2">
+          <p id="questionPrompt" class="text-xs font-bold text-slate-500">請選出正確的物質名稱：</p>
+          <div id="questionDisplay" class="formula-text text-4xl font-black text-slate-900 tracking-wide py-2">
+            NaCl
+          </div>
+        </div>
+
+        <!-- 模式 A：看化學式選名稱（4 選 1 / 消消樂點擊卡片） -->
+        <div id="modeAContainer" class="grid grid-cols-2 gap-2.5">
+          <!-- JS 動態生成選項 -->
+        </div>
+
+        <!-- 模式 B：看名稱拼寫化學式（積木點選） -->
+        <div id="modeBContainer" class="hidden space-y-3">
+          <div class="rounded-2xl border-2 border-sky-200 bg-sky-50/70 px-3 py-3 min-h-[60px] flex items-center justify-center flex-wrap gap-1">
+            <span id="builderDisplay" class="formula-text text-2xl font-black text-sky-900 tracking-wider"></span>
+            <span id="builderPlaceholder" class="text-xs font-bold text-sky-400">請點擊下方積木拼出化學式</span>
+          </div>
+
+          <div id="tokenBank" class="flex flex-wrap justify-center gap-2">
+            <!-- JS 動態生成化學符號與數字積木 -->
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button id="btnBuilderBackspace" type="button"
+              class="btn-3d py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-black">
+              ← 退格
+            </button>
+            <button id="btnBuilderClear" type="button"
+              class="btn-3d py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-black">
+              清除
+            </button>
+            <button id="btnBuilderSubmit" type="button"
+              class="btn-3d py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">
+              確認消除
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[10px] text-center text-slate-400 font-medium">
+          答對 +10 分 ｜ 答錯或超時 -10 分並扣 1 次機會
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 階段 3：結算與作答情況 ==================== -->
+    <section id="stageResult" class="hidden bg-white rounded-3xl shadow-xl border border-sky-100 p-5 space-y-4 animate-pop">
+      <div class="flex items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <span id="endReasonBadge" class="inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+            遊戲結束
+          </span>
+          <h2 class="text-xl font-black text-slate-900">作答情況報告</h2>
+          <div class="text-xs text-slate-600 space-y-0.5 pt-1">
+            <p>姓名：<strong id="resName" class="text-slate-900"></strong></p>
+            <p>學號：<strong id="resId" class="text-slate-900"></strong></p>
+            <p>完成：<strong id="resTime" class="text-slate-900 font-mono"></strong></p>
+          </div>
+        </div>
+
+        <!-- 右上角身份確認照（含半透明 xx月xx日 水印，object-contain 防裁切） -->
+        <div class="w-28 h-28 rounded-2xl border-2 border-sky-200 bg-slate-900 overflow-hidden shrink-0 shadow-sm flex items-center justify-center">
+          <img id="resPhoto" alt="身份確認照" class="w-full h-full object-contain bg-slate-900" />
+        </div>
+      </div>
+
+      <!-- 成績統計方格 -->
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <div class="rounded-2xl bg-sky-50 border border-sky-100 p-2.5">
+          <p class="text-[10px] font-bold text-sky-600">總分</p>
+          <p id="resScore" class="text-xl font-black text-sky-800 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-2.5">
+          <p class="text-[10px] font-bold text-emerald-600">答對</p>
+          <p id="resCorrect" class="text-xl font-black text-emerald-700 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-rose-50 border border-rose-100 p-2.5">
+          <p class="text-[10px] font-bold text-rose-600">答錯</p>
+          <p id="resWrong" class="text-xl font-black text-rose-700 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-100 p-2.5">
+          <p class="text-[10px] font-bold text-amber-600">超時</p>
+          <p id="resTimeout" class="text-xl font-black text-amber-700 tabular-nums">0</p>
+        </div>
+      </div>
+
+      <!-- 雙題型平均表現 -->
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-100 px-3 py-2 flex items-center justify-between">
+          <span class="font-bold text-indigo-700">選名稱</span>
+          <span id="resModeA" class="font-black text-indigo-900">對 0 / 0 題</span>
+        </div>
+        <div class="rounded-2xl bg-violet-50 border border-violet-100 px-3 py-2 flex items-center justify-between">
+          <span class="font-bold text-violet-700">寫化學式</span>
+          <span id="resModeB" class="font-black text-violet-900">對 0 / 0 題</span>
+        </div>
+      </div>
+
+      <!-- 錯題與超時回顧清單 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black text-slate-800">錯題與超時回顧清單</h3>
+          <span id="mistakeCountBadge" class="text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">0 題</span>
+        </div>
+        <div id="mistakeList" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+          <!-- JS 動態渲染 -->
+        </div>
+      </div>
+
+      <!-- 成績上傳狀態提示 -->
+      <div id="uploadStatusBanner" class="text-[11px] font-bold text-center px-3 py-2 rounded-xl bg-slate-50 text-slate-500 border border-slate-200">
+        尚未設定排行榜網址（目前僅為單機結算模式）
+      </div>
+
+      <!-- 結算畫面按鈕列 -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnOpenLeaderboardRes" type="button"
+          class="btn-3d py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow-md">
+          🏆 全級排行榜
+        </button>
+        <button id="btnRestart" type="button"
+          class="btn-3d py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-black text-sm shadow-md">
+          重新開始挑戰
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 全級排行榜彈窗（不顯示自拍照） ==================== -->
+  <div id="leaderboardModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-sky-100 overflow-hidden flex flex-col max-h-[82vh] animate-pop">
+      <div class="px-5 py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-black tracking-tight">🏆 全級最高分排行榜</h3>
+          <p class="text-[11px] text-amber-50 font-medium">每位學生僅保留歷史最高分（前 20 名）</p>
+        </div>
+        <button id="btnCloseLeaderboard" type="button"
+          class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+      <div id="leaderboardBody" class="p-4 overflow-y-auto flex-1 space-y-2 text-xs">
+        <div class="text-center text-slate-400 py-8">載入中...</div>
+      </div>
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <span class="text-[10px] text-slate-400">為保護隱私，排行榜不公開自拍照</span>
+        <button id="btnRefreshLeaderboard" type="button"
+          class="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 text-xs font-bold">
+          重新整理
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 0. Google 試算表排行榜 API 設定（請貼上您部署後的 Apps Script 網址）
+     *************************************************************************/
+    const LEADERBOARD_API_URL = ''; // 例如：'https://script.google.com/macros/s/xxxxxx/exec'
+
+    /*************************************************************************
+     * 1. 完整化學式與名稱資料庫（已標準化下標與括號空格）
+     *************************************************************************/
+    const CHEM_DB = [
+      // 氯化物
+      { f: 'KCl', n: '氯化鉀', g: 'Cl' },
+      { f: 'NaCl', n: '氯化鈉', g: 'Cl' },
+      { f: 'CaCl₂', n: '氯化鈣', g: 'Cl' },
+      { f: 'MgCl₂', n: '氯化鎂', g: 'Cl' },
+      { f: 'ZnCl₂', n: '氯化鋅', g: 'Cl' },
+      { f: 'BaCl₂', n: '氯化鋇', g: 'Cl' },
+      { f: 'AlCl₃', n: '氯化鋁', g: 'Cl' },
+      { f: 'FeCl₂', n: '氯化亞鐵', g: 'Cl' },
+      { f: 'FeCl₃', n: '氯化鐵', g: 'Cl' },
+      { f: 'CuCl', n: '氯化亞銅', g: 'Cl' },
+      { f: 'CuCl₂', n: '氯化銅', g: 'Cl' },
+      { f: 'HCl', n: '氯化氫', g: 'Cl' },
+      // 氧化物
+      { f: 'K₂O', n: '氧化鉀', g: 'O' },
+      { f: 'Na₂O', n: '氧化鈉', g: 'O' },
+      { f: 'CaO', n: '氧化鈣', g: 'O' },
+      { f: 'MgO', n: '氧化鎂', g: 'O' },
+      { f: 'ZnO', n: '氧化鋅', g: 'O' },
+      { f: 'BaO', n: '氧化鋇', g: 'O' },
+      { f: 'Al₂O₃', n: '氧化鋁', g: 'O' },
+      { f: 'FeO', n: '氧化亞鐵', g: 'O' },
+      { f: 'Fe₂O₃', n: '氧化鐵', g: 'O' },
+      { f: 'Cu₂O', n: '氧化亞銅', g: 'O' },
+      { f: 'CuO', n: '氧化銅', g: 'O' },
+      { f: 'H₂O', n: '水', g: 'O' },
+      // 硫化物
+      { f: 'K₂S', n: '硫化鉀', g: 'S' },
+      { f: 'Na₂S', n: '硫化鈉', g: 'S' },
+      { f: 'CaS', n: '硫化鈣', g: 'S' },
+      { f: 'MgS', n: '硫化鎂', g: 'S' },
+      { f: 'ZnS', n: '硫化鋅', g: 'S' },
+      { f: 'BaS', n: '硫化鋇', g: 'S' },
+      { f: 'Al₂S₃', n: '硫化鋁', g: 'S' },
+      { f: 'FeS', n: '硫化亞鐵', g: 'S' },
+      { f: 'Fe₂S₃', n: '硫化鐵', g: 'S' },
+      { f: 'Cu₂S', n: '硫化亞銅', g: 'S' },
+      { f: 'CuS', n: '硫化銅', g: 'S' },
+      { f: 'H₂S', n: '硫化氫', g: 'S' },
+      // 氫氧化物
+      { f: 'KOH', n: '氫氧化鉀', g: 'OH' },
+      { f: 'NaOH', n: '氫氧化鈉', g: 'OH' },
+      { f: 'Ca(OH)₂', n: '氫氧化鈣', g: 'OH' },
+      { f: 'Mg(OH)₂', n: '氫氧化鎂', g: 'OH' },
+      { f: 'Zn(OH)₂', n: '氫氧化鋅', g: 'OH' },
+      { f: 'Ba(OH)₂', n: '氫氧化鋇', g: 'OH' },
+      { f: 'Al(OH)₃', n: '氫氧化鋁', g: 'OH' },
+      { f: 'Fe(OH)₂', n: '氫氧化亞鐵', g: 'OH' },
+      { f: 'Fe(OH)₃', n: '氫氧化鐵', g: 'OH' },
+      { f: 'CuOH', n: '氫氧化亞銅', g: 'OH' },
+      { f: 'Cu(OH)₂', n: '氫氧化銅', g: 'OH' },
+      // 硝酸鹽與硝酸
+      { f: 'KNO₃', n: '硝酸鉀', g: 'NO3' },
+      { f: 'NaNO₃', n: '硝酸鈉', g: 'NO3' },
+      { f: 'Ca(NO₃)₂', n: '硝酸鈣', g: 'NO3' },
+      { f: 'Mg(NO₃)₂', n: '硝酸鎂', g: 'NO3' },
+      { f: 'Zn(NO₃)₂', n: '硝酸鋅', g: 'NO3' },
+      { f: 'Ba(NO₃)₂', n: '硝酸鋇', g: 'NO3' },
+      { f: 'Al(NO₃)₃', n: '硝酸鋁', g: 'NO3' },
+      { f: 'Fe(NO₃)₂', n: '硝酸亞鐵', g: 'NO3' },
+      { f: 'Fe(NO₃)₃', n: '硝酸鐵', g: 'NO3' },
+      { f: 'CuNO₃', n: '硝酸亞銅', g: 'NO3' },
+      { f: 'Cu(NO₃)₂', n: '硝酸銅', g: 'NO3' },
+      { f: 'NH₄NO₃', n: '硝酸銨', g: 'NO3' },
+      { f: 'HNO₃', n: '硝酸', g: 'NO3' },
+      // 硫酸鹽與硫酸
+      { f: 'K₂SO₄', n: '硫酸鉀', g: 'SO4' },
+      { f: 'Na₂SO₄', n: '硫酸鈉', g: 'SO4' },
+      { f: 'CaSO₄', n: '硫酸鈣', g: 'SO4' },
+      { f: 'MgSO₄', n: '硫酸鎂', g: 'SO4' },
+      { f: 'ZnSO₄', n: '硫酸鋅', g: 'SO4' },
+      { f: 'BaSO₄', n: '硫酸鋇', g: 'SO4' },
+      { f: 'Al₂(SO₄)₃', n: '硫酸鋁', g: 'SO4' },
+      { f: 'FeSO₄', n: '硫酸亞鐵', g: 'SO4' },
+      { f: 'Fe₂(SO₄)₃', n: '硫酸鐵', g: 'SO4' },
+      { f: 'Cu₂SO₄', n: '硫酸亞銅', g: 'SO4' },
+      { f: 'CuSO₄', n: '硫酸銅', g: 'SO4' },
+      { f: '(NH₄)₂SO₄', n: '硫酸銨', g: 'SO4' },
+      { f: 'H₂SO₄', n: '硫酸', g: 'SO4' },
+      // 碳酸鹽與碳酸
+      { f: 'K₂CO₃', n: '碳酸鉀', g: 'CO3' },
+      { f: 'Na₂CO₃', n: '碳酸鈉（純鹼）', g: 'CO3' },
+      { f: 'CaCO₃', n: '碳酸鈣', g: 'CO3' },
+      { f: 'MgCO₃', n: '碳酸鎂', g: 'CO3' },
+      { f: 'ZnCO₃', n: '碳酸鋅', g: 'CO3' },
+      { f: 'BaCO₃', n: '碳酸鋇', g: 'CO3' },
+      { f: 'Al₂(CO₃)₃', n: '碳酸鋁', g: 'CO3' },
+      { f: 'FeCO₃', n: '碳酸亞鐵', g: 'CO3' },
+      { f: 'Fe₂(CO₃)₃', n: '碳酸鐵', g: 'CO3' },
+      { f: 'Cu₂CO₃', n: '碳酸亞銅', g: 'CO3' },
+      { f: 'CuCO₃', n: '碳酸銅', g: 'CO3' },
+      { f: '(NH₄)₂CO₃', n: '碳酸銨', g: 'CO3' },
+      { f: 'H₂CO₃', n: '碳酸', g: 'CO3' },
+      // 單質
+      { f: 'H₂', n: '氫氣', g: 'EL' },
+      { f: 'O₂', n: '氧氣', g: 'EL' },
+      { f: 'He', n: '氦氣', g: 'EL' },
+      { f: 'Cl₂', n: '氯氣', g: 'EL' },
+      { f: 'Ne', n: '氖氣', g: 'EL' },
+      { f: 'Cu', n: '銅單質', g: 'EL' },
+      { f: 'Fe', n: '鐵單質', g: 'EL' }
+    ];
+
+    /*************************************************************************
+     * 2. 常數與全域狀態
+     *************************************************************************/
+    const GAME_DURATION = 120;     // 總限時 120 秒
+    const QUESTION_DURATION = 20;  // 每題限時 20 秒
+    const MAX_MISTAKES = 5;        // 最多答錯/超時 5 次
+    const SCORE_CORRECT = 10;      // 答對 +10 分
+    const SCORE_PENALTY = 10;      // 答錯或超時 -10 分
+
+    let mediaStream = null;
+    let capturedDataUrl = '';
+    let clockInterval = null;
+    let totalTimerId = null;
+    let questionTimerId = null;
+    let toastTimeout = null;
+
+    let gameState = {
+      name: '',
+      id: '',
+      ended: false,
+      locked: false,
+      score: 0,
+      lives: MAX_MISTAKES,
+      totalTimeLeft: GAME_DURATION,
+      questionTimeLeft: QUESTION_DURATION,
+      questionNumber: 0,
+      nextMode: 'A', // 嚴格 A/B 交替，確保 50% / 50%
+      deck: [],
+      currentItem: null,
+      currentMode: 'A',
+      builderTokens: [],
+      stats: {
+        correct: 0,
+        wrong: 0,
+        timeout: 0,
+        modeATotal: 0,
+        modeACorrect: 0,
+        modeBTotal: 0,
+        modeBCorrect: 0
+      },
+      mistakes: []
+    };
+
+    /*************************************************************************
+     * 3. DOM 元素快取
+     *************************************************************************/
+    const stageSetup = document.getElementById('stageSetup');
+    const stageGame = document.getElementById('stageGame');
+    const stageResult = document.getElementById('stageResult');
+
+    const inputName = document.getElementById('inputName');
+    const inputId = document.getElementById('inputId');
+    const cameraVideo = document.getElementById('cameraVideo');
+    const capturedPreview = document.getElementById('capturedPreview');
+    const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+    const cameraError = document.getElementById('cameraError');
+    const photoSizeBadge = document.getElementById('photoSizeBadge');
+    const btnOpenCamera = document.getElementById('btnOpenCamera');
+    const btnCapturePhoto = document.getElementById('btnCapturePhoto');
+    const btnStartGame = document.getElementById('btnStartGame');
+
+    const toastBox = document.getElementById('toastBox');
+
+    /*************************************************************************
+     * 4. 工具函式：時鐘、提示、洗牌、化學式切積木
+     *************************************************************************/
+    function formatDateTime(d) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function startClock() {
+      const el = document.getElementById('liveClock');
+      const tick = () => { el.textContent = formatDateTime(new Date()); };
+      tick();
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(tick, 1000);
+    }
+
+    function showToast(msg, type = 'info') {
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+      toastBox.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-200 pointer-events-none ${bg}`;
+      toastBox.textContent = msg;
+      toastBox.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastBox.classList.add('hidden'), 1300);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 將化學式拆解成適合手機點擊的積木
+    function tokenizeFormula(formula) {
+      const tokens = [];
+      let i = 0;
+      const multiTokens = ['(NH₄)', '(SO₄)', '(NO₃)', '(CO₃)', '(OH)', 'NH₄', 'SO₄', 'NO₃', 'CO₃', 'OH'];
+      while (i < formula.length) {
+        let matched = null;
+        for (const t of multiTokens) {
+          if (formula.startsWith(t, i)) {
+            matched = t;
+            break;
+          }
+        }
+        if (matched) {
+          tokens.push(matched);
+          i += matched.length;
+          continue;
+        }
+        const twoChar = formula.slice(i, i + 2);
+        if (/^[A-Z][a-z]$/.test(twoChar)) {
+          tokens.push(twoChar);
+          i += 2;
+          continue;
+        }
+        tokens.push(formula[i]);
+        i += 1;
+      }
+      return tokens;
+    }
+
+    /*************************************************************************
+     * 5. 相機控制、極限壓縮與半透明日期水印
+     *************************************************************************/
+    function updateStartButtonState() {
+      const ready = inputName.value.trim().length > 0 &&
+                    inputId.value.trim().length > 0 &&
+                    capturedDataUrl.length > 0;
+      btnStartGame.disabled = !ready;
+      btnStartGame.textContent = ready ? '開始挑戰！' : '請先填寫資料並拍攝確認照';
+    }
+
+    function stopCameraStream() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+      cameraVideo.srcObject = null;
+      cameraVideo.classList.add('hidden');
+    }
+
+    function resetCameraState() {
+      stopCameraStream();
+      capturedDataUrl = '';
+      capturedPreview.src = '';
+      capturedPreview.classList.add('hidden');
+      cameraPlaceholder.classList.remove('hidden');
+      photoSizeBadge.classList.add('hidden');
+      photoSizeBadge.textContent = '';
+      cameraError.classList.add('hidden');
+      cameraError.textContent = '';
+      btnCapturePhoto.disabled = true;
+      btnOpenCamera.textContent = '開啟前置鏡頭';
+      updateStartButtonState();
+    }
+
+    function showCameraError(msg) {
+      cameraError.textContent = msg;
+      cameraError.classList.remove('hidden');
+    }
+
+    // 壓縮影像並在正下方烘焙當天半透明「xx月xx日」水印
+    function compressVideoToDataUrl(videoEl) {
+      const maxWidth = 180;
+      const vw = videoEl.videoWidth || 320;
+      const vh = videoEl.videoHeight || 240;
+      const scale = Math.min(1, maxWidth / vw);
+      const cw = Math.round(vw * scale);
+      const ch = Math.round(vh * scale);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+
+      // 繪製原始影像
+      ctx.drawImage(videoEl, 0, 0, cw, ch);
+
+      // 繪製半透明日期水印於正下方（格式：xx月xx日）
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const watermarkText = `${mm}月${dd}日`;
+
+      const barHeight = Math.max(20, Math.round(ch * 0.16));
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.fillRect(0, ch - barHeight, cw, barHeight);
+
+      ctx.font = `bold ${Math.max(11, Math.round(barHeight * 0.65))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.fillText(watermarkText, cw / 2, ch - barHeight / 2);
+
+      // 使用 JPEG 0.42 壓縮品質，大幅降低檔案大小
+      return canvas.toDataURL('image/jpeg', 0.42);
+    }
+
+    btnOpenCamera.addEventListener('click', async () => {
+      cameraError.classList.add('hidden');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCameraError('無法開啟前置鏡頭：目前瀏覽器不支援相機功能，或非 HTTPS 安全連線環境。');
+        return;
+      }
+      try {
+        stopCameraStream();
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false
+        });
+        cameraVideo.srcObject = mediaStream;
+        cameraVideo.classList.remove('hidden');
+        capturedPreview.classList.add('hidden');
+        cameraPlaceholder.classList.add('hidden');
+        btnCapturePhoto.disabled = false;
+        btnOpenCamera.textContent = '重新開啟鏡頭';
+      } catch (err) {
+        showCameraError('無法開啟前置鏡頭：請允許瀏覽器使用相機權限後再試。');
+      }
+    });
+
+    btnCapturePhoto.addEventListener('click', () => {
+      if (!mediaStream || cameraVideo.readyState < 2) {
+        showCameraError('相機尚未準備完成，請稍候一秒再拍。');
+        return;
+      }
+      capturedDataUrl = compressVideoToDataUrl(cameraVideo);
+      stopCameraStream();
+      capturedPreview.src = capturedDataUrl;
+      capturedPreview.classList.remove('hidden');
+      cameraPlaceholder.classList.add('hidden');
+      btnCapturePhoto.disabled = true;
+      btnOpenCamera.textContent = '重新拍攝';
+
+      const approxKB = Math.max(1, Math.round((capturedDataUrl.length * 0.75) / 1024));
+      photoSizeBadge.textContent = `已壓縮約 ${approxKB} KB`;
+      photoSizeBadge.classList.remove('hidden');
+      updateStartButtonState();
+    });
+
+    inputName.addEventListener('input', updateStartButtonState);
+    inputId.addEventListener('input', updateStartButtonState);
+
+    /*************************************************************************
+     * 6. 遊戲核心流程：雙重倒數、50/50 交替出題、計分與結算
+     *************************************************************************/
+    function clearAllTimers() {
+      if (totalTimerId) { clearInterval(totalTimerId); totalTimerId = null; }
+      if (questionTimerId) { clearInterval(questionTimerId); questionTimerId = null; }
+    }
+
+    function updateHUD() {
+      document.getElementById('hudTotalTime').textContent = `${gameState.totalTimeLeft}s`;
+      document.getElementById('totalTimeBar').style.width = `${(gameState.totalTimeLeft / GAME_DURATION) * 100}%`;
+
+      document.getElementById('hudQuestionTime').textContent = `${gameState.questionTimeLeft}s`;
+      document.getElementById('questionTimeBar').style.width = `${(gameState.questionTimeLeft / QUESTION_DURATION) * 100}%`;
+
+      document.getElementById('hudScore').textContent = gameState.score;
+
+      const livesEl = document.getElementById('hudLives');
+      let hearts = '';
+      for (let i = 0; i < MAX_MISTAKES; i++) {
+        hearts += i < gameState.lives ? '<span>❤️</span>' : '<span class="opacity-25">🤍</span>';
+      }
+      livesEl.innerHTML = hearts;
+    }
+
+    function startGame() {
+      gameState = {
+        name: inputName.value.trim(),
+        id: inputId.value.trim(),
+        ended: false,
+        locked: false,
+        score: 0,
+        lives: MAX_MISTAKES,
+        totalTimeLeft: GAME_DURATION,
+        questionTimeLeft: QUESTION_DURATION,
+        questionNumber: 0,
+        nextMode: Math.random() < 0.5 ? 'A' : 'B',
+        deck: shuffle(CHEM_DB),
+        currentItem: null,
+        currentMode: 'A',
+        builderTokens: [],
+        stats: {
+          correct: 0,
+          wrong: 0,
+          timeout: 0,
+          modeATotal: 0,
+          modeACorrect: 0,
+          modeBTotal: 0,
+          modeBCorrect: 0
+        },
+        mistakes: []
+      };
+
+      stageSetup.classList.add('hidden');
+      stageResult.classList.add('hidden');
+      stageGame.classList.remove('hidden');
+
+      updateHUD();
+
+      clearAllTimers();
+      totalTimerId = setInterval(() => {
+        if (gameState.ended) return;
+        gameState.totalTimeLeft -= 1;
+        updateHUD();
+        if (gameState.totalTimeLeft <= 0) {
+          endGame('總時間到（120 秒）');
+        }
+      }, 1000);
+
+      nextQuestion();
+    }
+
+    function drawNextItem() {
+      if (gameState.deck.length === 0) {
+        gameState.deck = shuffle(CHEM_DB);
+      }
+      return gameState.deck.pop();
+    }
+
+    function startQuestionTimer() {
+      if (questionTimerId) clearInterval(questionTimerId);
+      gameState.questionTimeLeft = QUESTION_DURATION;
+      updateHUD();
+      questionTimerId = setInterval(() => {
+        if (gameState.ended || gameState.locked) return;
+        gameState.questionTimeLeft -= 1;
+        updateHUD();
+        if (gameState.questionTimeLeft <= 0) {
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function nextQuestion() {
+      if (gameState.ended) return;
+      gameState.locked = false;
+      gameState.questionNumber += 1;
+      gameState.currentItem = drawNextItem();
+      gameState.currentMode = gameState.nextMode;
+      // 嚴格交替，確保兩種題型比例 50% / 50%
+      gameState.nextMode = gameState.nextMode === 'A' ? 'B' : 'A';
+
+      const modeBadge = document.getElementById('modeBadge');
+      const questionCounter = document.getElementById('questionCounter');
+      const questionPrompt = document.getElementById('questionPrompt');
+      const questionDisplay = document.getElementById('questionDisplay');
+      const modeAContainer = document.getElementById('modeAContainer');
+      const modeBContainer = document.getElementById('modeBContainer');
+
+      questionCounter.textContent = `第 ${gameState.questionNumber} 題`;
+
+      if (gameState.currentMode === 'A') {
+        gameState.stats.modeATotal += 1;
+        modeBadge.textContent = '選名稱';
+        modeBadge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
+        questionPrompt.textContent = '請選出對應的物質名稱：';
+        questionDisplay.textContent = gameState.currentItem.f;
+        modeAContainer.classList.remove('hidden');
+        modeBContainer.classList.add('hidden');
+        renderModeAOptions(gameState.currentItem);
+      } else {
+        gameState.stats.modeBTotal += 1;
+        modeBadge.textContent = '寫化學式';
+        modeBadge.className = 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-700';
+        questionPrompt.textContent = '請用下方積木拼出化學式：';
+        questionDisplay.textContent = gameState.currentItem.n;
+        modeAContainer.classList.add('hidden');
+        modeBContainer.classList.remove('hidden');
+        renderModeBBuilder(gameState.currentItem);
+      }
+
+      startQuestionTimer();
+    }
+
+    function renderModeAOptions(target) {
+      const container = document.getElementById('modeAContainer');
+      const sameGroup = shuffle(CHEM_DB.filter(item => item.g === target.g && item.f !== target.f));
+      const others = shuffle(CHEM_DB.filter(item => item.g !== target.g && item.f !== target.f));
+      const distractors = [...sameGroup.slice(0, 2), ...others].slice(0, 3);
+      const options = shuffle([target, ...distractors]);
+
+      container.innerHTML = '';
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-3d py-3.5 px-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-800 font-bold text-sm leading-snug transition';
+        btn.textContent = opt.n;
+        btn.addEventListener('click', () => {
+          if (gameState.locked || gameState.ended) return;
+          if (opt.f === target.f) {
+            btn.className = 'btn-3d py-3.5 px-2.5 rounded-2xl border-2 border-emerald-500 bg-emerald-100 text-emerald-900 font-black text-sm leading-snug';
+            handleCorrect();
+          } else {
+            btn.className = 'btn-3d py-3.5 px-2.5 rounded-2xl border-2 border-rose-500 bg-rose-100 text-rose-900 font-black text-sm leading-snug';
+            handleWrong(opt.n);
+          }
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderModeBBuilder(target) {
+      gameState.builderTokens = [];
+      updateBuilderDisplay();
+
+      const needed = tokenizeFormula(target.f);
+      const extraPool = ['₂', '₃', '₄', 'K', 'Na', 'Ca', 'Mg', 'Al', 'Fe', 'Cu', 'Zn', 'Ba', 'H', 'O', 'S', 'Cl', 'OH', '(OH)', 'NO₃', 'SO₄', 'CO₃', 'NH₄'];
+      const distractors = shuffle(extraPool.filter(t => !needed.includes(t))).slice(0, 4);
+      const bank = shuffle([...needed, ...distractors]);
+
+      const tokenBank = document.getElementById('tokenBank');
+      tokenBank.innerHTML = '';
+      bank.forEach(tok => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-3d min-w-[44px] h-10 px-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-violet-400 hover:bg-violet-50 text-slate-900 font-black text-sm shadow-sm';
+        btn.textContent = tok;
+        btn.addEventListener('click', () => {
+          if (gameState.locked || gameState.ended) return;
+          gameState.builderTokens.push(tok);
+          updateBuilderDisplay();
+        });
+        tokenBank.appendChild(btn);
+      });
+    }
+
+    function updateBuilderDisplay() {
+      const display = document.getElementById('builderDisplay');
+      const placeholder = document.getElementById('builderPlaceholder');
+      const joined = gameState.builderTokens.join('');
+      display.textContent = joined;
+      placeholder.classList.toggle('hidden', joined.length > 0);
+    }
+
+    document.getElementById('btnBuilderBackspace').addEventListener('click', () => {
+      if (gameState.locked || gameState.ended) return;
+      gameState.builderTokens.pop();
+      updateBuilderDisplay();
+    });
+
+    document.getElementById('btnBuilderClear').addEventListener('click', () => {
+      if (gameState.locked || gameState.ended) return;
+      gameState.builderTokens = [];
+      updateBuilderDisplay();
+    });
+
+    document.getElementById('btnBuilderSubmit').addEventListener('click', () => {
+      if (gameState.locked || gameState.ended) return;
+      const answer = gameState.builderTokens.join('');
+      if (!answer) {
+        showToast('請先點擊積木拼出化學式！', 'error');
+        return;
+      }
+      if (answer === gameState.currentItem.f) {
+        handleCorrect();
+      } else {
+        handleWrong(answer);
+      }
+    });
+
+    function handleCorrect() {
+      gameState.locked = true;
+      if (questionTimerId) clearInterval(questionTimerId);
+      gameState.score += SCORE_CORRECT;
+      gameState.stats.correct += 1;
+      if (gameState.currentMode === 'A') gameState.stats.modeACorrect += 1;
+      else gameState.stats.modeBCorrect += 1;
+      updateHUD();
+      showToast(`答對了！+${SCORE_CORRECT} 分`, 'success');
+      setTimeout(nextQuestion, 480);
+    }
+
+    function triggerShake() {
+      const card = document.getElementById('questionCard');
+      card.classList.remove('animate-shake');
+      void card.offsetWidth;
+      card.classList.add('animate-shake');
+    }
+
+    function handleWrong(userAns) {
+      gameState.locked = true;
+      if (questionTimerId) clearInterval(questionTimerId);
+      gameState.score -= SCORE_PENALTY;
+      gameState.lives -= 1;
+      gameState.stats.wrong += 1;
+      gameState.mistakes.push({
+        mode: gameState.currentMode === 'A' ? '選名稱' : '寫化學式',
+        formula: gameState.currentItem.f,
+        name: gameState.currentItem.n,
+        userAnswer: userAns,
+        reason: '答錯'
+      });
+      triggerShake();
+      updateHUD();
+      showToast(`答錯了！-${SCORE_PENALTY} 分（剩 ${gameState.lives} 次機會）`, 'error');
+
+      if (gameState.lives <= 0) {
+        setTimeout(() => endGame('答錯／超時滿 5 次，強制結束'), 550);
+      } else {
+        setTimeout(nextQuestion, 700);
+      }
+    }
+
+    function handleTimeout() {
+      gameState.locked = true;
+      if (questionTimerId) clearInterval(questionTimerId);
+      gameState.score -= SCORE_PENALTY;
+      gameState.lives -= 1;
+      gameState.stats.timeout += 1;
+      gameState.mistakes.push({
+        mode: gameState.currentMode === 'A' ? '選名稱' : '寫化學式',
+        formula: gameState.currentItem.f,
+        name: gameState.currentItem.n,
+        userAnswer: '（未作答／超時）',
+        reason: '超時'
+      });
+      triggerShake();
+      updateHUD();
+      showToast(`本題超時！-${SCORE_PENALTY} 分（剩 ${gameState.lives} 次機會）`, 'error');
+
+      if (gameState.lives <= 0) {
+        setTimeout(() => endGame('答錯／超時滿 5 次，強制結束'), 550);
+      } else {
+        setTimeout(nextQuestion, 700);
+      }
+    }
+
+    function endGame(reason) {
+      if (gameState.ended) return;
+      gameState.ended = true;
+      clearAllTimers();
+
+      stageGame.classList.add('hidden');
+      stageResult.classList.remove('hidden');
+
+      const finishTime = formatDateTime(new Date());
+      document.getElementById('endReasonBadge').textContent = reason;
+      document.getElementById('resName').textContent = gameState.name;
+      document.getElementById('resId').textContent = gameState.id;
+      document.getElementById('resTime').textContent = finishTime;
+      document.getElementById('resPhoto').src = capturedDataUrl;
+
+      document.getElementById('resScore').textContent = gameState.score;
+      document.getElementById('resCorrect').textContent = gameState.stats.correct;
+      document.getElementById('resWrong').textContent = gameState.stats.wrong;
+      document.getElementById('resTimeout').textContent = gameState.stats.timeout;
+
+      document.getElementById('resModeA').textContent = `對 ${gameState.stats.modeACorrect} / ${gameState.stats.modeATotal} 題`;
+      document.getElementById('resModeB').textContent = `對 ${gameState.stats.modeBCorrect} / ${gameState.stats.modeBTotal} 題`;
+
+      // 渲染錯題清單
+      const mistakeList = document.getElementById('mistakeList');
+      document.getElementById('mistakeCountBadge').textContent = `${gameState.mistakes.length} 題`;
+      if (gameState.mistakes.length === 0) {
+        mistakeList.innerHTML = '<div class="text-center text-emerald-600 font-bold text-xs py-4 bg-emerald-50 rounded-2xl border border-emerald-100">太棒了！本次挑戰全對無失誤！</div>';
+      } else {
+        mistakeList.innerHTML = gameState.mistakes.map(m => `
+          <div class="rounded-2xl bg-rose-50/70 border border-rose-200 px-3 py-2 text-xs space-y-0.5">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-slate-900">${escapeHtml(m.formula)} ＝ ${escapeHtml(m.name)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-800">${escapeHtml(m.mode)} · ${escapeHtml(m.reason)}</span>
+            </div>
+            <p class="text-[11px] text-rose-700">你的作答：${escapeHtml(m.userAnswer)}</p>
+          </div>
+        `).join('');
+      }
+
+      // 自動上傳成績到 Google 試算表
+      uploadScoreToSheet({
+        time: finishTime,
+        id: gameState.id,
+        name: gameState.name,
+        score: gameState.score,
+        correct: gameState.stats.correct,
+        wrong: gameState.stats.wrong,
+        timeout: gameState.stats.timeout,
+        reason,
+        photo: capturedDataUrl
+      });
+    }
+
+    /*************************************************************************
+     * 7. 全級排行榜：上傳成績與讀取排行榜邏輯
+     *************************************************************************/
+    const uploadStatusBanner = document.getElementById('uploadStatusBanner');
+    const leaderboardModal = document.getElementById('leaderboardModal');
+    const leaderboardBody = document.getElementById('leaderboardBody');
+
+    async function uploadScoreToSheet(payload) {
+      if (!LEADERBOARD_API_URL) {
+        uploadStatusBanner.className = 'text-[11px] font-bold text-center px-3 py-2 rounded-xl bg-slate-50 text-slate-500 border border-slate-200';
+        uploadStatusBanner.textContent = '尚未填入 Google 試算表網址（目前為單機結算模式）';
+        return;
+      }
+      uploadStatusBanner.className = 'text-[11px] font-bold text-center px-3 py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200';
+      uploadStatusBanner.textContent = '正在上傳成績至全級排行榜...';
+      try {
+        await fetch(LEADERBOARD_API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        uploadStatusBanner.className = 'text-[11px] font-bold text-center px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200';
+        uploadStatusBanner.textContent = '✅ 成績已成功上傳至老師的 Google 試算表！';
+      } catch (err) {
+        uploadStatusBanner.className = 'text-[11px] font-bold text-center px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200';
+        uploadStatusBanner.textContent = '⚠️ 成績上傳失敗，請截圖此畫面交給老師。';
+      }
+    }
+
+    async function loadLeaderboard() {
+      if (!LEADERBOARD_API_URL) {
+        leaderboardBody.innerHTML = `
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-center space-y-1.5 text-amber-900">
+            <p class="font-black text-sm">尚未連結 Google 試算表</p>
+            <p class="text-[11px] leading-relaxed">請先部署 <code>Code.gs</code>，並將產生的網址貼入 HTML 檔案中的 <code>LEADERBOARD_API_URL</code>，即可啟用全級最高分排行榜。</p>
+          </div>
+        `;
+        return;
+      }
+      leaderboardBody.innerHTML = '<div class="text-center text-slate-400 py-8 font-bold">正在讀取全級排行榜...</div>';
+      try {
+        const res = await fetch(LEADERBOARD_API_URL, { method: 'GET' });
+        const json = await res.json();
+        const ranking = (json && json.ranking) ? json.ranking : [];
+        if (ranking.length === 0) {
+          leaderboardBody.innerHTML = '<div class="text-center text-slate-400 py-8 font-bold">目前尚無任何作答紀錄，快來搶下第一名！</div>';
+          return;
+        }
+        leaderboardBody.innerHTML = ranking.map((row, idx) => {
+          const rank = idx + 1;
+          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+          const rowStyle = rank <= 3
+            ? 'bg-amber-50/80 border-amber-200'
+            : 'bg-slate-50 border-slate-200';
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl border ${rowStyle}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-7 text-center font-black text-sm shrink-0">${medal}</span>
+                <div class="min-w-0">
+                  <p class="font-black text-slate-900 truncate">${escapeHtml(row.name)}</p>
+                  <p class="text-[10px] text-slate-500 font-mono">學號：${escapeHtml(row.id)} · 對 ${row.correct} 題</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-base font-black text-sky-700 tabular-nums">${row.score}</span>
+                <span class="text-[10px] font-bold text-slate-500"> 分</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        leaderboardBody.innerHTML = '<div class="text-center text-rose-500 py-8 font-bold">讀取失敗，請確認試算表部署權限已設為「所有人」。</div>';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function openLeaderboard() {
+      leaderboardModal.classList.remove('hidden');
+      loadLeaderboard();
+    }
+
+    document.getElementById('btnOpenLeaderboardTop').addEventListener('click', openLeaderboard);
+    document.getElementById('btnOpenLeaderboardRes').addEventListener('click', openLeaderboard);
+    document.getElementById('btnCloseLeaderboard').addEventListener('click', () => {
+      leaderboardModal.classList.add('hidden');
+    });
+    document.getElementById('btnRefreshLeaderboard').addEventListener('click', loadLeaderboard);
+    leaderboardModal.addEventListener('click', (e) => {
+      if (e.target === leaderboardModal) leaderboardModal.classList.add('hidden');
+    });
+
+    btnStartGame.addEventListener('click', startGame);
+
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      clearAllTimers();
+      resetCameraState();
+      stageResult.classList.add('hidden');
+      stageSetup.classList.remove('hidden');
+    });
+
+    // 初始化時鐘
+    startClock();
+  </script>
+</body>
+</html>
